@@ -1,6 +1,6 @@
 {
   "name": "happvpn-windows",
-  "version": "1.0.43",
+  "version": "1.0.44",
   "description": "HappVPN Xray-only client for Windows",
   "main": "dist/src/electron/main.js",
   "type": "module",
