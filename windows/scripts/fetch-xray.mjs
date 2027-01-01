@@ -19,7 +19,7 @@ async function download(url,dest,digest){
 }
 function unpack(zip,dir){
  fs.mkdirSync(dir,{recursive:true});
- if(os.platform()==='win32')execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`Expand-Archive -LiteralPath '${zip.replaceAll("'","''")}' -DestinationPath '${dir.replaceAll("'","''")}' -Force`]);
+ if(os.platform()==='win32')execFileSync('tar.exe',['-xf',zip,'-C',dir]);
  else execFileSync('unzip',['-oq',zip,'-d',dir]);
 }
 fs.mkdirSync(BIN,{recursive:true});
