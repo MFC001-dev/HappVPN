@@ -1,0 +1,53 @@
+name: Create platform source branches
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  branches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fix Windows ZIP extraction and create platform branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('windows/scripts/fetch-xray.mjs')
+          lines = p.read_text().splitlines(keepends=True)
+          old = [i for i, line in enumerate(lines) if "if(os.platform()==='win32')execFileSync('powershell.exe'" in line]
+          if old:
+              assert len(old) == 1
+              lines[old[0]] = " if(os.platform()==='win32')execFileSync('tar.exe',['-xf',zip,'-C',dir]);\n"
+              p.write_text(''.join(lines))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add windows/scripts/fetch-xray.mjs
+          if ! git diff --cached --quiet; then
+            git commit -m 'Fix Xray ZIP extraction on Windows runners'
+            git push origin HEAD:main
+          fi
+          base=$(git rev-parse HEAD)
+          for pair in desktop:windows android:android; do
+            branch=${pair%:*}
+            platform=${pair#*:}
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              echo "$branch already exists; leaving unchanged"
+              continue
+            fi
+            index=$(mktemp)
+            rm "$index"
+            export GIT_INDEX_FILE="$index"
+            git read-tree "$base:$platform"
+            ignore=$( { git show "$base:.gitignore"; printf '\n/data/\n'; } | git hash-object -w --stdin)
+            git update-index --add --cacheinfo 100644,"$ignore",.gitignore
+            tree=$(git write-tree)
+            commit=$(git commit-tree "$tree" -m "Import $branch source files")
+            rm "$index"
+            unset GIT_INDEX_FILE
+            git push origin "$commit:refs/heads/$branch"
+          done
