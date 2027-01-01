@@ -50,7 +50,7 @@ test('remote bare-IP DNS becomes DoH with dedicated proxy routing; bootstrap sta
 });
 test('proxy and DoH endpoint names bypass FakeDNS, real answers remain available internally',()=>{
  const profile={...p,nodes:[{...p.nodes[0],server:'edge.example.com'}]};const c=C.buildConfigJson(profile,{tunnelMode:'tun',fakeIpEnabled:true,remoteDns:'https://dns.example.org/dns-query'});
- assert.deepEqual(c.dns.servers[0].domains,['full:edge.example.com','full:dns.example.org']);assert.equal(c.dns.servers[0].finalQuery,true);assert.equal(c.dns.servers[1],'fakedns');assert.ok(c.dns.servers[2].address.startsWith('https://'));
+ assert.deepEqual(c.dns.servers[0].domains,['full:edge.example.com','full:dns.example.org']);assert.equal(c.dns.servers[2].finalQuery,true);assert.equal(c.dns.servers[3],'fakedns');assert.ok(c.dns.servers[4].address.startsWith('https://'));
 });
 test('IPv4-only gives AAAA empty response and ignores legacy IPv6 preference',()=>{
  const c=cfg();assert.ok(c.routing.rules.some(r=>r.ip?.includes('::/0')&&r.outboundTag==='block'));assert.equal(c.outbounds.find(o=>o.tag==='dns-out').settings.rules[0].qType,'28');
