@@ -28,6 +28,11 @@ const cases:Record<string,any>={
  'tun-xhttp':{tunnelMode:'tun',node:{...node,tls:{enabled:true,serverName:'example.com'},transport:{type:'xhttp',path:'/x',host:['example.com']}}},
  'tun-legacy-h2':{tunnelMode:'tun',node:{...node,transport:{type:'http',path:'/h2',host:['example.com']}}},
  'tun-ss':{tunnelMode:'tun',node:{...node,type:Protocol.SHADOWSOCKS,method:'aes-128-gcm',password:'fixture'}},
+ 'proxy-bootstrap-domain':{node:{...node,server:'edge.example.org'}},
+ 'tun-hy2':{tunnelMode:'tun',node:{...node,type:Protocol.HYSTERIA2,password:'fixture'}},
+ 'tun-hy2-salamander':{tunnelMode:'tun',node:{...node,type:Protocol.HYSTERIA2,password:'fixture',finalMask:JSON.stringify({udp:[{type:'salamander',settings:{password:'fixture'}}]})}},
+ 'proxy-http':{node:{...node,type:Protocol.HTTP,username:'fixture',password:'fixture'}},
+ 'proxy-socks':{node:{...node,type:Protocol.SOCKS,tls:null,username:'fixture',password:'fixture'}},
  'tun-vmess':{tunnelMode:'tun',node:{...node,type:Protocol.VMESS}}
 };
 let failed=0;
