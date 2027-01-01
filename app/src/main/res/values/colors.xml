@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="happ_black">#0A0918</color>
+    <color name="happ_gray">#9A93C4</color>
+    <color name="happ_line">#2E2957</color>
+    <color name="happ_line_soft">#201C3D</color>
+    <color name="happ_pressed">#1C1938</color>
+    <color name="happ_surface">#15132B</color>
+    <color name="happ_white">#EDEBFF</color>
+    <color name="happ_accent">#7C6CFF</color>
+    <color name="happ_accent2">#4C8DFF</color>
+</resources>
