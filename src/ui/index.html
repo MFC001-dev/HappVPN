@@ -473,10 +473,14 @@
         <div class="form-group">
           <label class="form-label">Протокол</label>
           <select class="input-field" id="manualProtocol">
-            <option value="vless">VLESS (Reality / WS / TCP)</option>
+            <option value="vless">VLESS (Reality / WS / TCP / XHTTP)</option>
             <option value="vmess">VMess</option>
             <option value="trojan">Trojan</option>
             <option value="shadowsocks">Shadowsocks</option>
+            <option value="hysteria2">Hysteria2</option>
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="socks5">SOCKS5</option>
           </select>
         </div>
         <div class="form-group">
@@ -494,7 +498,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">UUID / Пароль</label>
+          <label class="form-label">UUID / Пароль / логин:пароль</label>
           <input type="text" class="input-field" id="manualAuth" placeholder="b831381d-6324-4d53-ad4f-...">
         </div>
         <div class="form-group">
