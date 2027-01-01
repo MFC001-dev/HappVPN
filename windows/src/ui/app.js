@@ -1294,6 +1294,11 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       return `vmess://${btoa(JSON.stringify(payload))}`;
     }
+    if (protocol === "hysteria2") return `hy2://${encodeURIComponent(credential)}@${server}:${port}#${label}`;
+    if (["http", "https", "socks5"].includes(protocol)) {
+      const auth = credential.split(":");
+      return `${protocol}://${credential ? `${encodeURIComponent(auth.shift())}:${encodeURIComponent(auth.join(":"))}@` : ""}${server}:${port}#${label}`;
+    }
     // shadowsocks: ss://base64(method:password)@host:port#name
     const userInfo = btoa(`aes-128-gcm:${credential}`);
     return `ss://${userInfo}@${server}:${port}#${label}`;
@@ -1330,7 +1335,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       if (!server) throw new Error("Укажите адрес сервера");
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Укажите корректный порт (1–65535)");
-      if (!credential) throw new Error("Укажите UUID или пароль");
+      if (!credential && !["http", "https", "socks5"].includes(protocol)) throw new Error("Укажите UUID или пароль");
       const link = buildManualLink(protocol, name, server, port, credential, pbk);
       const res = await fetch("/api/profiles", {
         method: "POST",
