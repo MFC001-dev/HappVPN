@@ -1,0 +1,39 @@
+name: Import reviewed source archives
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract reviewed Windows and Android trees
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          for platform, version in [('windows', '1.0.43'), ('android', '1.0.15')]:
+              archive = Path(f'HappVPN-{platform}-{version}-sources.zip')
+              with ZipFile(archive) as source:
+                  for item in source.infolist():
+                      p = PurePosixPath(item.filename)
+                      if p.is_absolute() or '..' in p.parts or p.parts[0] != platform:
+                          raise ValueError(f'Unexpected path: {p}')
+                      if item.is_dir():
+                          continue
+                      if p.name.startswith('.env') or p.suffix.lower() in {'.jks', '.keystore', '.p12', '.pfx', '.pem', '.key'}:
+                          raise ValueError('Private file in source archive')
+                      dest = Path(*p.parts)
+                      if not dest.exists():
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          dest.write_bytes(source.read(item))
+          PY
+          chmod +x android/gradlew android/build-release.sh
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add windows android
+          git diff --cached --quiet && exit 0
+          git commit -m 'Import Windows and Android source trees'
+          git push origin HEAD:main
