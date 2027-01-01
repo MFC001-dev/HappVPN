@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HappVPN</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="assets/icon.png">
+</head>
+<body>
+  <div id="notifications" class="notifications" aria-live="polite" aria-relevant="additions"></div>
+
+  <!-- Top App Header -->
+  <header class="app-header">
+    <div class="brand" id="btnGoHome">
+      <img class="brand-icon" src="assets/icon.png" width="32" height="32" alt="">
+    </div>
+
+    <div class="clock-display" id="clockDisplay">00:00:00</div>
+
+    <div class="header-actions">
+      <!-- Add Actions Button -->
+      <button class="btn-icon" id="btnAddMenu" title="Добавить профиль или узел">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+
+      <!-- Dropdown Menu -->
+      <div class="dropdown-menu" id="addDropdown">
+        <button class="dropdown-item" id="menuAddSub">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Добавить подписку
+        </button>
+        <button class="dropdown-item" id="menuAddManual">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+            <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+            <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+            <line x1="6" y1="6" x2="6.01" y2="6"></line>
+            <line x1="6" y1="18" x2="6.01" y2="18"></line>
+          </svg>
+          Ручной ввод узла
+        </button>
+        <button class="dropdown-item" id="menuPasteClipboard">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+          </svg>
+          Вставить из буфера
+        </button>
+        <div class="dropdown-divider"></div>
+        <button class="dropdown-item" id="menuImportJson">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          Импорт JSON
+        </button>
+      </div>
+
+      <!-- Logs Screen Button -->
+      <button class="btn-icon" id="btnToggleLogs" title="Консоль и логи Xray-core">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <polyline points="4 17 10 11 4 5"></polyline>
+          <line x1="12" y1="19" x2="20" y2="19"></line>
+        </svg>
+      </button>
+
+      <!-- Settings Screen Button -->
+      <button class="btn-icon" id="btnToggleSettings" title="Настройки маршрутизации и ядра">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main View -->
+  <main class="container" id="mainView">
+
+    <!-- Connection Status Card -->
+    <div class="card connection-card state-DISCONNECTED" id="connectionCard">
+      <div class="power-btn-container">
+        <div class="power-halo"></div>
+        <button class="power-btn" id="btnConnect" title="Включить / Выключить VPN">
+          <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+            <line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="status-label" id="statusLabel">ОТКЛЮЧЕНО</div>
+      <div class="active-node-info" id="activeNodeInfo">Выберите узел для подключения</div>
+
+      <!-- Live Speed & Telemetry Grid -->
+      <div class="telemetry-grid">
+        <div class="stat-item">
+          <span class="stat-label">Загрузка (Down)</span>
+          <span class="stat-value stat-speed-down" id="speedDown">0.0 KB/s</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Отдача (Up)</span>
+          <span class="stat-value stat-speed-up" id="speedUp">0.0 KB/s</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Сессия</span>
+          <span class="stat-value" id="sessionData">0.0 MB</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Profile & Subscription Quota Card -->
+    <div class="card profile-card" id="profileCard">
+      <div class="profile-header">
+        <div class="profile-select-container">
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="var(--accent-purple)" stroke-width="2" fill="none">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <select class="profile-select" id="profileSelector">
+            <!-- options populated via JS -->
+          </select>
+        </div>
+        <div style="display:flex; gap: 8px;">
+          <button class="btn-icon" id="btnRefreshSub" title="Обновить подписку с панелей">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+          </button>
+          <button class="btn-icon" id="btnExportProfile" title="Экспорт профиля в JSON" aria-label="Экспорт профиля в JSON">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+          </button>
+          <button class="btn-icon btn-icon-danger" id="btnDeleteProfile" title="Удалить профиль" aria-label="Удалить профиль">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14H6L5 6"></path>
+              <path d="M10 11v6M14 11v6"></path>
+              <path d="M9 6V4h6v2"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="quota-bar-container" id="quotaContainer">
+        <div class="quota-info">
+          <span id="quotaUsedLabel">Трафик: 0.0 GB / 0.0 GB</span>
+          <span id="quotaExpireLabel">Истекает: —</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="quotaProgressFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Server Nodes Section -->
+    <div class="nodes-section">
+      <div class="nodes-header">
+        <div class="nodes-title">Узлы профиля (<span id="nodesCount">0</span>)</div>
+        <div class="nodes-tools">
+          <button class="ping-symbol-button ping-all-button" id="btnPingAll" title="Проверить TCP-задержку всех серверов выбранной подписки" aria-label="Проверить задержку всех серверов">
+            <img class="ping-symbol" src="assets/ping-symbol.png" alt="">
+            <span class="sr-only">Проверить задержку всех серверов</span>
+          </button>
+          <div class="sort-chips">
+            <button class="chip active" data-sort="default">По умолчанию</button>
+            <button class="chip" data-sort="name">По имени</button>
+            <button class="chip" data-sort="ping">По пингу</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="nodes-list" id="nodesList">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Settings View -->
+  <main class="container settings-view" id="settingsView">
+    <div class="card">
+      <div class="section-title">Режим маршрутизации (Routing Mode)</div>
+      
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Правило пропуска трафика</div>
+          <div class="setting-desc">Определяет, какой трафик направляется через VPN, а какой напрямую.</div>
+        </div>
+        <select class="input-field" id="settingRoutingMode">
+          <option value="bypass_private">Обход приватных сетей (BYPASS_PRIVATE)</option>
+          <option value="global">Глобальный (GLOBAL - весь трафик в VPN)</option>
+          <option value="bypass_lan">Обход локальной сети (BYPASS_LAN CIDR)</option>
+          <option value="bypass_cn">Обход GeoIP Китая (BYPASS_CN)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Режим подключения Windows</div>
+          <div class="setting-desc">IPv4-only: TUN и исходящие соединения — только IPv4; IPv6 отключён независимо от старых настроек. Оба режима используют только Xray-core 26.11.9. Системный прокси (Xray-core) — раздельное туннелирование только по сайтам. Режим TUN (Xray) поднимает виртуальный адаптер и добавляет маршрутизацию по приложениям (по имени процесса) поверх правил по сайтам.</div>
+        </div>
+        <select class="input-field" id="settingTunnelMode">
+          <option value="system_proxy">Системный прокси (сайты)</option>
+          <option value="tun">TUN + WFP (приложения и сайты)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Запрашивать права администратора при запуске</div>
+          <div class="setting-desc">Нужно только для режима TUN (создание виртуального адаптера — ограничение Windows). При включении приложение при каждом запуске предложит UAC-запрос и перезапустится повышенно; системный прокси работает и без этого.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="settingElevateOnStart">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Ядро и статистика</div>
+          <div class="setting-desc">Скорость и объём сессии читаются из локального StatsService Xray-core.</div>
+        </div>
+        <div class="setting-value-static">Xray-core · локальный API 127.0.0.1:10085</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Раздельное туннелирование (Split Tunneling)</div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Включить раздельное туннелирование</div>
+          <div class="setting-desc">Приоритет: DNS и защитные правила → приложения (TUN) → сайты сверху вниз → сетевые обходы → маршрут по умолчанию. Переподключите VPN после сохранения.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="settingSplitEnabled">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Маршрут по умолчанию</div>
+          <div class="setting-desc">После правил приложений, сайтов и сетевых обходов. В TUN «только выбранные через VPN» с непустым списком остальной трафик всегда идёт напрямую.</div>
+        </div>
+        <select class="input-field" id="settingSplitDefault">
+          <option value="proxy">Через VPN</option><option value="direct">Напрямую</option><option value="reject">Блокировать</option>
+        </select>
+      </div>
+
+      <div class="setting-row" style="flex-direction: column; align-items: stretch;">
+        <div class="setting-info" style="margin-bottom: 10px;">
+          <div class="setting-title">Правила по сайтам (домены / порты)</div>
+          <div class="setting-desc">Работает в обоих режимах. Каждому правилу — своё направление: через VPN, в обход или блок.</div>
+        </div>
+        <div id="splitSiteRules" class="split-rules"></div>
+        <button class="btn btn-secondary" id="btnAddSiteRule" type="button" style="align-self: flex-start; margin-top: 8px;">+ Добавить правило сайта</button>
+      </div>
+
+      <div class="setting-row" style="flex-direction: column; align-items: stretch;">
+        <div class="setting-info" style="margin-bottom: 10px;">
+          <div class="setting-title">Правила по приложениям (процессы)</div>
+          <div class="setting-desc">Доступно только в режиме TUN (Xray). Впишите имя процесса вручную (например <code>chrome.exe</code>, по одному на строку) или выберите приложение из списка. Используйте точное имя/регистр из списка процессов.</div>
+        </div>
+        <div class="tun-notice" id="appRulesTunNotice" hidden>
+          <span class="tun-notice-text">Сейчас включён режим «Системный прокси», поэтому блок отключён. Правила по приложениям работают только в режиме TUN.</span>
+          <button type="button" class="btn btn-primary" id="btnEnableTun">Включить режим TUN</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title">Политика приложений</div>
+            <div class="setting-desc">Все приложения через VPN, только выбранные, или все кроме выбранных.</div>
+          </div>
+          <select class="input-field" id="settingPackageMode">
+            <option value="all">Все приложения (без фильтра)</option>
+            <option value="proxy_only">Только выбранные — через VPN</option>
+            <option value="bypass_only">Все, кроме выбранных — в обход</option>
+          </select>
+        </div>
+        <div class="policy-hint" id="packagesUnusedHint" hidden>Список применяется при политиках «Только выбранные» и «Все, кроме выбранных». При «Все приложения (без фильтра)» он не используется.</div>
+        <textarea class="input-field" id="splitPackages" rows="4" placeholder="chrome.exe&#10;telegram.exe&#10;steam.exe"></textarea>
+        <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" id="btnPickApp" disabled title="Переключите режим подключения на TUN, чтобы задавать правила по приложениям">+ Выбрать приложение</button>
+          <button type="button" class="btn btn-secondary" id="btnBrowseExe" hidden>Обзор… (.exe)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="appPickerModal" hidden>
+      <div class="modal-card" role="dialog" aria-label="Выбор приложения">
+        <div class="modal-head">
+          <span class="rule-label">Выберите приложение</span>
+          <button type="button" class="rule-remove" id="appPickerClose" title="Закрыть">✕</button>
+        </div>
+        <input type="text" class="input-field" id="appPickerSearch" placeholder="Поиск по имени или процессу…">
+        <div class="modal-list" id="appPickerList"></div>
+        <div class="modal-browse" id="appPickerBrowseWrap">
+          <button type="button" class="btn btn-secondary" id="appPickerBrowse">Выбрать стороннее приложение (.exe)</button>
+          <span class="modal-hint">Откроется диалог выбора файла — укажите .exe нужной программы.</span>
+        </div>
+        <div class="modal-hint">Клик — добавить в список правил. Имя можно дополнить и вручную.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">DNS & Сниффинг (Xray-core)</div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Удаленный DNS (Remote DNS)</div>
+          <div class="setting-desc">UDP, DoH (HTTPS) или DoT (TLS) резолвер внутри туннеля.</div>
+        </div>
+        <input type="text" class="input-field" id="settingRemoteDns" value="1.1.1.1">
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Bootstrap DNS</div>
+          <div class="setting-desc">Прямой IP резолвер для разрешения адреса DoH/DoT сервера.</div>
+        </div>
+        <input type="text" class="input-field" id="settingBootstrapDns" value="1.1.1.1">
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Fake-IP пул</div>
+          <div class="setting-desc">Xray FakeDNS (198.18.0.0/15). Совместим с правилами процессов Windows; DNS и восстановление домена обрабатываются до правил.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="settingFakeIp">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Сниффинг протоколов (Traffic Sniff)</div>
+          <div class="setting-desc">Определение TLS SNI и HTTP Host. QUIC/UDP443 блокируется для перехода браузера на TCP; имена под ECH могут быть недоступны.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="settingSniff" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Раздача прокси по локальной сети (LAN Share)</div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">HTTP Прокси сервер</div>
+          <div class="setting-desc">Позволяет другим ПК, браузерам и смартфонам в сети использовать туннель.</div>
+        </div>
+        <div style="display:flex; align-items:center; gap: 10px;">
+          <input type="number" class="input-field" id="settingHttpPort" style="width: 90px;" value="8888">
+          <label class="switch">
+            <input type="checkbox" id="settingHttpShare">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">SOCKS5 Прокси сервер</div>
+          <div class="setting-desc">SOCKS5 порт для сетевых приложений и игр.</div>
+        </div>
+        <div style="display:flex; align-items:center; gap: 10px;">
+          <input type="number" class="input-field" id="settingSocksPort" style="width: 90px;" value="1080">
+          <label class="switch">
+            <input type="checkbox" id="settingSocksShare">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Доступ со всех интерфейсов (0.0.0.0)</div>
+          <div class="setting-desc">Включите, чтобы разрешить подключение с других устройств в локальной сети.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="settingShareBind" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Единый ID устройства (Device ID)</div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-title">Идентификатор для панелей</div>
+          <div class="setting-desc">Одинаковая константа для Android и Windows, благодаря чему панели считают все клиенты за 1 устройство.</div>
+        </div>
+        <div style="display:flex; gap: 8px;">
+          <input type="text" class="input-field" id="settingDeviceId" value="configvpn-shared-device">
+          <button class="btn btn-secondary" id="btnResetDeviceId">Сброс</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 30px;">
+      <button class="btn btn-primary" id="btnSaveSettings">Сохранить настройки</button>
+    </div>
+  </main>
+
+  <!-- Logs View -->
+  <main class="container logs-view" id="logsView">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="font-weight:700; font-size:15px;">Журнал событий ядра (Xray-core)</div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-secondary" id="btnClearLogs">Очистить</button>
+        <button class="btn btn-primary" id="btnCopyLogs">Скопировать логи</button>
+      </div>
+    </div>
+
+    <div class="logs-console" id="logsConsole">
+      <!-- Live log lines -->
+    </div>
+  </main>
+
+  <!-- Add Subscription Modal -->
+  <div class="modal-overlay" id="modalSub">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Добавить подписку</div>
+        <button class="btn-icon" id="btnCloseModalSub">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Название подписки</label>
+          <input type="text" class="input-field" id="subNameInput" placeholder="Мой VPN сервер">
+        </div>
+        <div class="form-group">
+          <label class="form-label">URL адрес подписки</label>
+          <input type="url" class="input-field" id="subUrlInput" placeholder="https://panel.example.com/api/v1/client/subscribe?token=...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelSub">Отмена</button>
+        <button class="btn btn-primary" id="btnConfirmSub">Добавить и загрузить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Node Modal -->
+  <div class="modal-overlay" id="modalManual">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Добавить узел вручную</div>
+        <button class="btn-icon" id="btnCloseModalManual">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Протокол</label>
+          <select class="input-field" id="manualProtocol">
+            <option value="vless">VLESS (Reality / WS / TCP)</option>
+            <option value="vmess">VMess</option>
+            <option value="trojan">Trojan</option>
+            <option value="shadowsocks">Shadowsocks</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Имя узла</label>
+          <input type="text" class="input-field" id="manualName" placeholder="DE · Frankfurt">
+        </div>
+        <div style="display:flex; gap: 10px;">
+          <div class="form-group" style="flex:2;">
+            <label class="form-label">Сервер (IP или домен)</label>
+            <input type="text" class="input-field" id="manualServer" placeholder="example.com">
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label class="form-label">Порт</label>
+            <input type="number" class="input-field" id="manualPort" value="443">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">UUID / Пароль</label>
+          <input type="text" class="input-field" id="manualAuth" placeholder="b831381d-6324-4d53-ad4f-...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Reality Public Key (pbk)</label>
+          <input type="text" class="input-field" id="manualPbk" placeholder="Необязательно (для Reality)">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelManual">Отмена</button>
+        <button class="btn btn-primary" id="btnConfirmManual">Сохранить узел</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div class="modal-overlay" id="modalJson">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Импорт JSON или ссылки</div>
+        <button class="btn-icon" id="btnCloseModalJson">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Вставьте JSON профиля HappVPN, ссылку на узел или base64 подписку</label>
+          <textarea class="input-field" id="jsonArea" rows="8" placeholder='{"app": "happ", "version": 1, ...}'></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelJson">Отмена</button>
+        <button class="btn btn-primary" id="btnConfirmJson">Импортировать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Link Modal -->
+  <div class="modal-overlay" id="modalShare">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Ссылка на узел (Share Link)</div>
+        <button class="btn-icon" id="btnCloseModalShare">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Ссылка для экспорта в другие клиенты</label>
+          <input type="text" class="input-field" id="shareLinkInput" readonly>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btnCopyShareLink">Скопировать в буфер</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Profile / Server Confirmation -->
+  <div class="modal-overlay" id="modalDelete">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+      <div class="modal-header">
+        <div class="modal-title" id="deleteModalTitle">Удалить?</div>
+        <button class="btn-icon" id="btnCloseModalDelete" type="button" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteModalMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelDelete" type="button">Отмена</button>
+        <button class="btn btn-danger" id="btnConfirmDelete" type="button">Удалить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
