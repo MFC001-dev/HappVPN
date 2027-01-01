@@ -1,6 +1,6 @@
 # HappVPN
 
-VPN client for Windows and Android (Xray-core, IPv4-only).
+VPN client for Windows and Android.
 
 | Platform | Version | Source archive |
 |---|---|---|
