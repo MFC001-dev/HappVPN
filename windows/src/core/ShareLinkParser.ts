@@ -42,13 +42,19 @@ export class ShareLinkParser {
 
     const queryIndex = withoutFragment.indexOf("?");
     const query = queryIndex >= 0 ? ShareLinkParser.parseQuery(withoutFragment.substring(queryIndex + 1)) : {};
-    const authority = queryIndex >= 0 ? withoutFragment.substring(0, queryIndex) : withoutFragment;
+    let authority = queryIndex >= 0 ? withoutFragment.substring(0, queryIndex) : withoutFragment;
+    if (protocol === Protocol.SHADOWSOCKS && !authority.includes("@")) {
+      const decoded = ShareLinkParser.decodeBase64(authority);
+      if (decoded.includes("@")) authority = decoded;
+    }
 
     const atIndex = authority.lastIndexOf("@");
     const userInfo = atIndex >= 0 ? authority.substring(0, atIndex) : "";
-    const hostPort = atIndex >= 0 ? authority.substring(atIndex + 1) : authority;
+    const hostPort = (atIndex >= 0 ? authority.substring(atIndex + 1) : authority).replace(/\/$/, "");
 
-    const [host, port] = ShareLinkParser.splitHostPort(hostPort);
+    const defaultPort = raw.toLowerCase().startsWith("http://") ? 80 : protocol === Protocol.SOCKS ? 1080 : 443;
+    const [host, port] = ShareLinkParser.splitHostPort(hostPort, defaultPort);
+    if (!host || /[\s/?#]/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Некорректный адрес сервера");
     const name = fragment.trim() || ShareLinkParser.defaultName(protocol, host, port);
 
     switch (protocol) {
@@ -60,6 +66,7 @@ export class ShareLinkParser {
           serverPort: port,
           uuid: ShareLinkParser.decode(userInfo),
           flow: query.flow || "",
+          encryption: query.encryption || "none",
           tls: ShareLinkParser.tlsFromQuery(query, host),
           transport: ShareLinkParser.transportFromQuery(query),
           multiplex: ShareLinkParser.multiplexFromQuery(query)
@@ -76,6 +83,20 @@ export class ShareLinkParser {
           transport: ShareLinkParser.transportFromQuery(query)
         };
 
+      case Protocol.HYSTERIA2:
+        if (!userInfo) throw new Error("Hysteria2: отсутствует пароль");
+        if (query.obfs && (query.obfs !== "salamander" || !query["obfs-password"])) throw new Error("Hysteria2: неподдерживаемый тип obfs или отсутствует пароль");
+        return {name, type: protocol, server: host, serverPort: port, password: decodeURIComponent(userInfo),
+          tls: ShareLinkParser.tlsFromQuery({...query, security: "tls", allowInsecure: query.insecure || query.allowInsecure}, host),
+          ...(query.obfs ? {finalMask: JSON.stringify({udp:[{type:"salamander",settings:{password:query["obfs-password"]}}]})} : {})};
+      case Protocol.HTTP:
+      case Protocol.SOCKS: {
+        const sep = userInfo.indexOf(":");
+        return {name, type: protocol, server: host, serverPort: port,
+          username: decodeURIComponent(sep < 0 ? userInfo : userInfo.slice(0, sep)),
+          password: sep < 0 ? "" : decodeURIComponent(userInfo.slice(sep + 1)),
+          tls: raw.toLowerCase().startsWith("https://") ? ShareLinkParser.tlsFromQuery({...query, security: "tls"}, host) : null};
+      }
       case Protocol.SHADOWSOCKS:
         return ShareLinkParser.parseShadowsocks(name, userInfo, host, port, query);
 
@@ -95,10 +116,10 @@ export class ShareLinkParser {
     let password = "";
 
     if (userInfo.includes(":")) {
-      method = userInfo.substring(0, userInfo.indexOf(":"));
-      password = userInfo.substring(userInfo.indexOf(":") + 1);
+      method = decodeURIComponent(userInfo.substring(0, userInfo.indexOf(":")));
+      password = decodeURIComponent(userInfo.substring(userInfo.indexOf(":") + 1));
     } else if (userInfo.length > 0) {
-      const decoded = ShareLinkParser.decodeBase64(userInfo);
+      const decoded = ShareLinkParser.decodeBase64(decodeURIComponent(userInfo));
       if (decoded.includes(":")) {
         method = decoded.substring(0, decoded.indexOf(":"));
         password = decoded.substring(decoded.indexOf(":") + 1);
@@ -258,6 +279,7 @@ export class ShareLinkParser {
     let normalizedType = type;
     if (type === "websocket") normalizedType = "ws";
     else if (type === "h2") normalizedType = "http";
+    else if (type === "httpx" || type === "splithttp") normalizedType = "xhttp";
     else if (type === "gun") normalizedType = "grpc";
 
     const host = query.host || "";
@@ -266,6 +288,7 @@ export class ShareLinkParser {
 
     return {
       type: normalizedType,
+      ...(query.mode ? {mode: query.mode} : {}),
       host: host ? [host] : [],
       path: normalizedType === "grpc" ? "" : (query.path || ""),
       serviceName: normalizedType === "grpc" ? serviceName : "",
@@ -303,21 +326,21 @@ export class ShareLinkParser {
     return res;
   }
 
-  static splitHostPort(hostPort: string): [string, number] {
+  static splitHostPort(hostPort: string, defaultPort = 443): [string, number] {
     const trimmed = hostPort.trim();
     if (trimmed.startsWith("[")) {
       const end = trimmed.indexOf("]");
       if (end > 0) {
         const host = trimmed.substring(1, end);
         const rest = trimmed.substring(end + 1);
-        const port = rest.startsWith(":") ? parseInt(rest.substring(1), 10) : 443;
-        return [host, isNaN(port) ? 443 : port];
+        const port = rest.startsWith(":") ? parseInt(rest.substring(1), 10) : defaultPort;
+        return [host, isNaN(port) ? defaultPort : port];
       }
     }
     const idx = trimmed.lastIndexOf(":");
-    if (idx <= 0) return [trimmed, 443];
+    if (idx <= 0) return [trimmed, defaultPort];
     const port = parseInt(trimmed.substring(idx + 1), 10);
-    return [trimmed.substring(0, idx), isNaN(port) ? 443 : port];
+    return [trimmed.substring(0, idx), isNaN(port) ? defaultPort : port];
   }
 
   static defaultName(protocol: Protocol, host: string, port: number): string {

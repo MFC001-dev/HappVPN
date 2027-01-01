@@ -2,7 +2,10 @@ export enum Protocol {
   VLESS = "vless",
   VMESS = "vmess",
   TROJAN = "trojan",
-  SHADOWSOCKS = "shadowsocks"
+  SHADOWSOCKS = "shadowsocks",
+  HYSTERIA2 = "hysteria2",
+  HTTP = "http",
+  SOCKS = "socks"
 }
 
 export namespace Protocol {
@@ -12,6 +15,12 @@ export namespace Protocol {
       case "vmess": return Protocol.VMESS;
       case "trojan": return Protocol.TROJAN;
       case "ss": return Protocol.SHADOWSOCKS;
+      case "hy2":
+      case "hysteria2": return Protocol.HYSTERIA2;
+      case "http":
+      case "https": return Protocol.HTTP;
+      case "socks":
+      case "socks5": return Protocol.SOCKS;
       default: return null;
     }
   }
@@ -21,8 +30,15 @@ export namespace Protocol {
       case "vless": return Protocol.VLESS;
       case "vmess": return Protocol.VMESS;
       case "trojan": return Protocol.TROJAN;
+      case "hysteria": return Protocol.HYSTERIA2;
       case "shadowsocks":
       case "ss": return Protocol.SHADOWSOCKS;
+      case "hy2":
+      case "hysteria2": return Protocol.HYSTERIA2;
+      case "http":
+      case "https": return Protocol.HTTP;
+      case "socks":
+      case "socks5": return Protocol.SOCKS;
       default: return null;
     }
   }
@@ -55,6 +71,7 @@ export interface TransportConfig {
   host?: string[];
   path?: string;
   method?: string;
+  mode?: string;
   headers?: Record<string, string>;
   maxEarlyData?: number;
   earlyDataHeaderName?: string;
@@ -87,6 +104,7 @@ export interface Node {
   authenticatedLength?: boolean;
 
   // Trojan / Shadowsocks
+  username?: string;
   password?: string;
   method?: string;
   plugin?: string;

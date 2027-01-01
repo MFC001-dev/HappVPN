@@ -68,14 +68,15 @@ export class ConfigBuilder {
       // Reject explicit IPv6 destinations on proxy inputs too; never send them to the server.
       { type: "field", ip: ["::/0"], outboundTag: ConfigBuilder.BLOCK_TAG }
     ];
+    // Node hostname lookup must not depend on connecting to that same node.
+    rules.push({ type: "field", inboundTag: [ConfigBuilder.DNS_REMOTE_TAG], outboundTag: ConfigBuilder.PROXY_TAG });
+    rules.push({ type: "field", inboundTag: [ConfigBuilder.DNS_BOOTSTRAP_TAG], outboundTag: ConfigBuilder.DIRECT_TAG });
     if (tun) {
       // Probe is isolated from user policies: a direct default must not fake a working proxy.
       rules.push({ type: "field", inboundTag: [ConfigBuilder.HEALTH_TAG], outboundTag: ConfigBuilder.PROXY_TAG });
       rules.push({ type: "field", inboundTag: [ConfigBuilder.TUN_TAG, "http-in", "socks-in"], port: "53", outboundTag: ConfigBuilder.DNS_TAG });
-      rules.push({ type: "field", inboundTag: [ConfigBuilder.DNS_REMOTE_TAG], outboundTag: ConfigBuilder.PROXY_TAG });
-      rules.push({ type: "field", inboundTag: [ConfigBuilder.DNS_BOOTSTRAP_TAG], outboundTag: ConfigBuilder.DIRECT_TAG });
       // UDP-less VLESS upstream: reject QUIC before app rules; do not enable UoT/XUDP.
-      rules.push({ type: "field", network: "udp", port: "443", outboundTag: ConfigBuilder.BLOCK_TAG });
+      if (selected.type === Protocol.VLESS || selected.type === Protocol.HTTP) rules.push({ type: "field", network: "udp", port: "443", outboundTag: ConfigBuilder.BLOCK_TAG });
     }
     rules.push(...ConfigBuilder.routingRules(effective));
     const inbounds: any[] = tun ? [ConfigBuilder.tunInbound(effective)] : [
@@ -170,6 +171,17 @@ export class ConfigBuilder {
           servers: [{ address: node.server, port: node.serverPort, password: node.password || "" }]
         };
         break;
+      case Protocol.HYSTERIA2:
+        settings = {version: 2, address: node.server, port: node.serverPort};
+        streamSettings.network = "hysteria";
+        streamSettings.hysteriaSettings = {version: 2, auth: node.password || ""};
+        if (streamSettings.security !== "tls") throw new Error("Hysteria2 требует TLS");
+        break;
+      case Protocol.HTTP:
+      case Protocol.SOCKS:
+        settings = {address: node.server, port: node.serverPort,
+          ...(node.username ? {user: node.username, pass: node.password || ""} : {})};
+        break;
       case Protocol.SHADOWSOCKS:
         settings = {
           servers: [{
@@ -184,9 +196,9 @@ export class ConfigBuilder {
         throw new Error(`Неподдерживаемый протокол: ${String(node.type)}`);
     }
 
-    const outbound: any = { tag, protocol: node.type, settings, targetStrategy: "ForceIPv4" };
+    const outbound: any = { tag, protocol: node.type === Protocol.HYSTERIA2 ? "hysteria" : node.type, settings, targetStrategy: "ForceIPv4" };
     if (Object.keys(streamSettings).length > 0) outbound.streamSettings = streamSettings;
-    if (node.multiplex?.enabled) {
+    if (node.multiplex?.enabled && node.type !== Protocol.HYSTERIA2) {
       outbound.mux = {
         enabled: true,
         concurrency: Math.max(1, Math.min(node.multiplex.maxConnections || 8, 1024))
@@ -234,7 +246,7 @@ export class ConfigBuilder {
         result.network = network;
       }
       if (!transportAllowed) throw new Error("Reality несовместим с транспортом " + network);
-      if (transportAllowed && network === "xhttp") result.xhttpSettings = {path: transport.path || "/", ...(transport.host?.[0] ? {host: transport.host[0]} : {}), mode: ["http", "h2"].includes(transport.type) ? "stream-one" : "auto"};
+      if (transportAllowed && network === "xhttp") result.xhttpSettings = {path: transport.path || "/", ...(transport.host?.[0] ? {host: transport.host[0]} : {}), mode: transport.mode || (["http", "h2"].includes(transport.type) ? "stream-one" : "auto")};
       if (transportAllowed && network === "ws") {
         result.wsSettings = {
           ...(transport.path ? { path: transport.path } : {}),
@@ -422,37 +434,26 @@ export class ConfigBuilder {
   }
 
   private static dns(settings: Settings, profile: Profile): Record<string, any> {
-    if (settings.tunnelMode === "tun") return ConfigBuilder.tunDns(settings, profile);
-    const remote = (settings.remoteDns || "1.1.1.1").trim() || "1.1.1.1";
-    const result: Record<string, any> = { servers: [remote] };
-    if (profile.serverAddressResolveEnabled) {
-      try {
-        const doh = new URL(profile.serverAddressResolveDnsDomain || "");
-        const ip = profile.serverAddressResolveDnsIp || "";
-        if (doh.protocol === "https:" && isIP(ip) !== 0) {
-          result.servers = [doh.toString(), remote];
-          result.hosts = { [doh.hostname]: ip };
-        }
-      } catch { /* Ignore malformed Happ metadata; preserve regular DNS configuration. */ }
-    }
-    if (!settings.enableIPv6) result.queryStrategy = "UseIPv4";
-    return result;
-  }
-
-  private static tunDns(settings: Settings, profile: Profile): Record<string, any> {
-    let remote = (settings.remoteDns || "1.1.1.1").trim();
-    if (isIP(remote)) remote = `https://${isIP(remote) === 6 ? `[${remote}]` : remote}/dns-query`;
+    const supportsIpDoh = (ip: string) => ["1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4"].includes(ip);
+    let remote = (settings.remoteDns || "1.1.1.1").trim() || "1.1.1.1";
+    if (isIP(remote) === 4) remote = supportsIpDoh(remote) ? `https://${remote}/dns-query` : `tcp://${remote}`;
     if (remote === "local") remote = "localhost";
     if (remote.startsWith("tls://")) remote = "tcp+" + remote;
-    const bootstrap = isIP(settings.bootstrapDns || "") ? settings.bootstrapDns : "localhost";
+    const bootstrap = isIP(settings.bootstrapDns || "") === 4 ? settings.bootstrapDns! : "localhost";
     const domains = profile.nodes.map(n => n.server).filter(n => !isIP(n)).map(n => "full:" + n);
     try { const host = new URL(remote).hostname.replace(/^\[|\]$/g, ""); if (!isIP(host)) domains.push("full:" + host); } catch {}
     const result: Record<string, any> = {tag: ConfigBuilder.DNS_REMOTE_TAG,
       queryStrategy: settings.enableIPv6 ? "UseIP" : "UseIPv4",
       servers: [
-        ...(domains.length ? [{address: bootstrap, domains: [...new Set(domains)], skipFallback: true,
-          finalQuery: true, tag: ConfigBuilder.DNS_BOOTSTRAP_TAG}] : []),
-        ...(settings.fakeIpEnabled ? ["fakedns"] : []),
+        ...(domains.length ? [
+          ...(supportsIpDoh(bootstrap) ? [{address: `https://${bootstrap}/dns-query`, domains: [...new Set(domains)],
+            skipFallback: true, tag: ConfigBuilder.DNS_BOOTSTRAP_TAG}] : []),
+          {address: bootstrap, domains: [...new Set(domains)], skipFallback: true,
+            ...(bootstrap === "localhost" ? {finalQuery: true} : {}), tag: ConfigBuilder.DNS_BOOTSTRAP_TAG},
+          ...(bootstrap === "localhost" ? [] : [{address: `tcp://${bootstrap}`, domains: [...new Set(domains)],
+            skipFallback: true, finalQuery: true, tag: ConfigBuilder.DNS_BOOTSTRAP_TAG}])
+        ] : []),
+        ...(settings.tunnelMode === "tun" && settings.fakeIpEnabled ? ["fakedns"] : []),
         {address: remote, tag: ConfigBuilder.DNS_REMOTE_TAG}
       ]};
     if (profile.serverAddressResolveEnabled && isIP(profile.serverAddressResolveDnsIp || "")) {
@@ -462,7 +463,7 @@ export class ConfigBuilder {
           result.hosts = {[u.hostname]: profile.serverAddressResolveDnsIp};
           const nodes = profile.nodes.map(n => n.server).filter(n => !isIP(n)).map(n => "full:" + n);
           if (nodes.length) result.servers.unshift({address: u.toString(), domains: nodes, skipFallback: true,
-            finalQuery: true, tag: ConfigBuilder.DNS_BOOTSTRAP_TAG});
+            tag: ConfigBuilder.DNS_BOOTSTRAP_TAG});
         }
       } catch {}
     }

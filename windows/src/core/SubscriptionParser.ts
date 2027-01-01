@@ -97,8 +97,7 @@ export class SubscriptionParser {
     }
 
     // Check if the whole body is base64 encoded
-    if (!content.startsWith("vless://") && !content.startsWith("vmess://") &&
-        !content.startsWith("trojan://") && !content.startsWith("ss://")) {
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(content)) {
       const decoded = ShareLinkParser.decodeBase64(content);
       if (decoded && (decoded.includes("://") || decoded.includes("\n"))) {
         content = decoded;
@@ -156,6 +155,7 @@ export class SubscriptionParser {
     let security = "";
     let alterId = 0;
     let password = "";
+    let username = "";
     let method = "";
 
     if (protocol === Protocol.VLESS || protocol === Protocol.VMESS) {
@@ -179,6 +179,8 @@ export class SubscriptionParser {
       serverPort = Number(servers?.port || settings.port) || 0;
       password = String(servers?.password || settings.password || "");
       method = String(servers?.method || settings.method || "");
+      username = String(servers?.users?.[0]?.user || settings.user || "");
+      if (protocol === Protocol.HTTP || protocol === Protocol.SOCKS) password = String(servers?.users?.[0]?.pass || settings.pass || "");
     }
     if (!server || !Number.isInteger(serverPort) || serverPort < 1 || serverPort > 65535) return null;
 
@@ -186,7 +188,7 @@ export class SubscriptionParser {
     // Current Xray accepts `method` as an alias for `network`; panels emit both.
     const network = String(stream.network || stream.method || "").toLowerCase();
     let transport: TransportConfig | null = null;
-    if (network && network !== "raw" && network !== "tcp") {
+    if (network && network !== "raw" && network !== "tcp" && network !== "hysteria") {
       transport = { type: network };
       if (network === "ws" && stream.wsSettings) {
         if (stream.wsSettings.path) transport.path = String(stream.wsSettings.path);
@@ -206,6 +208,7 @@ export class SubscriptionParser {
       } else if (network === "xhttp" && stream.xhttpSettings) {
         if (stream.xhttpSettings.path) transport.path = String(stream.xhttpSettings.path);
         if (stream.xhttpSettings.host) transport.host = [String(stream.xhttpSettings.host)];
+        if (stream.xhttpSettings.mode) transport.mode = String(stream.xhttpSettings.mode);
       }
     }
 
@@ -248,6 +251,12 @@ export class SubscriptionParser {
       base.security = security || "auto";
       base.alterId = alterId;
     } else if (protocol === Protocol.TROJAN) {
+      base.password = password;
+    } else if (protocol === Protocol.HYSTERIA2) {
+      if (Number(settings.version) !== 2 || network !== "hysteria" || !tls) return null;
+      base.password = String(stream.hysteriaSettings?.auth || "");
+    } else if (protocol === Protocol.HTTP || protocol === Protocol.SOCKS) {
+      base.username = username;
       base.password = password;
     } else if (protocol === Protocol.SHADOWSOCKS) {
       base.password = password;

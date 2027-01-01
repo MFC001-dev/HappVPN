@@ -24,6 +24,16 @@ export class ShareLinkEncoder {
         return ShareLinkEncoder.encodeUriCredentials("trojan", node.password || "", node);
       case Protocol.VMESS:
         return ShareLinkEncoder.encodeVmess(node);
+      case Protocol.HYSTERIA2:
+        return ShareLinkEncoder.encodeUriCredentials("hy2", node.password || "", node);
+      case Protocol.HTTP:
+      case Protocol.SOCKS: {
+        const scheme = node.type === Protocol.HTTP && node.tls?.enabled ? "https" : node.type === Protocol.SOCKS ? "socks5" : "http";
+        const auth = node.username ? `${ShareLinkEncoder.component(node.username)}:${ShareLinkEncoder.component(node.password || "")}@` : "";
+        const query: Array<[string,string]> = [];
+        ShareLinkEncoder.addTlsQuery(query, node.tls);
+        return ShareLinkEncoder.appendQuery(`${scheme}://${auth}${ShareLinkEncoder.authority(node)}`,query) + `#${ShareLinkEncoder.component(node.name)}`;
+      }
       case Protocol.SHADOWSOCKS:
         return ShareLinkEncoder.encodeShadowsocks(node);
       default:
@@ -37,10 +47,16 @@ export class ShareLinkEncoder {
     }
 
     const query: Array<[string, string]> = [];
-    const encryption = node.type === Protocol.VLESS ? "none" : "";
+    const encryption = node.type === Protocol.VLESS ? node.encryption || "none" : "";
     query.push(["encryption", encryption]);
     query.push(["security", ShareLinkEncoder.securityName(node.tls)]);
     ShareLinkEncoder.addTlsQuery(query, node.tls);
+    if (node.type === Protocol.HYSTERIA2 && node.finalMask) {
+      const mask = JSON.parse(node.finalMask).udp?.[0];
+      if (mask?.type === "salamander" && mask.settings?.password) {
+        query.push(["obfs", "salamander"], ["obfs-password", mask.settings.password]);
+      }
+    }
 
     if (node.type === Protocol.VLESS && node.flow && node.flow.trim().length > 0) {
       query.push(["flow", node.flow.trim()]);
@@ -191,6 +207,7 @@ export class ShareLinkEncoder {
     if (transport.earlyDataHeaderName) {
       query.push(["eh", transport.earlyDataHeaderName]);
     }
+    if (transport.mode) query.push(["mode", transport.mode]);
     if (transport.method) {
       query.push(["method", transport.method]);
     }
