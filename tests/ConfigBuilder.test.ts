@@ -36,8 +36,8 @@ describe("Xray split-tunneling (per-site)", () => {
       splitTunnelEnabled: false,
       routeRules: [{ domainSuffix: ["example.com"], target: RuleTarget.PROXY }]
     });
-    // API plus mandatory IPv6 rejection remain in this IPv4-only build.
-    assert.equal(c.routing.rules.length, 2);
+    // API, IPv6 rejection and isolated DNS routes.
+    assert.equal(c.routing.rules.length, 4);
   });
 
   it("emits a field rule for a domain-suffix proxy rule", () => {
