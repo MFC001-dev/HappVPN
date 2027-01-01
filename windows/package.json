@@ -1,0 +1,89 @@
+{
+  "name": "happvpn-windows",
+  "version": "1.0.43",
+  "description": "HappVPN Xray-only client for Windows",
+  "main": "dist/src/electron/main.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node scripts/copy-ui.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "start": "node --import tsx src/server/appServer.ts",
+    "dev": "node --import tsx src/server/appServer.ts",
+    "electron": "electron .",
+    "validate:configs": "tsx scripts/validate-configs.ts",
+    "package:win": "npm run build && npm run fetch:xray && electron-builder --win nsis",
+    "fetch:xray": "node scripts/fetch-xray.mjs",
+    "build:host": "node scripts/build-host.mjs"
+  },
+  "author": "HappVPN Team",
+  "license": "Apache-2.0",
+  "build": {
+    "appId": "com.configvpn.happ",
+    "productName": "HappVPN",
+    "artifactName": "HappVPN-${version}-Windows-x64-XrayOnly-IPv4Only-Setup.${ext}",
+    "files": [
+      "dist/src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "xray.exe",
+          "xray-host.exe",
+          "wintun.dll",
+          "geoip.dat",
+          "geosite.dat",
+          "*-LICENSE*",
+          "cores.json"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker",
+      "icon": "packaging/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "electronLanguages": [
+      "en-US",
+      "ru"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": true,
+      "allowElevation": false,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HappVPN",
+      "installerIcon": "packaging/icon.ico",
+      "uninstallerIcon": "packaging/icon.ico",
+      "include": "packaging/installer.nsh"
+    },
+    "afterPack": "scripts/windows-resources.cjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.13.0",
+    "@types/ws": "^8.5.14",
+    "electron": "^41.7.1",
+    "electron-builder": "^26.0.12",
+    "resedit": "^1.7.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
