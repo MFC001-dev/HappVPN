@@ -13,7 +13,7 @@ import { ShareLinkParser } from "../core/ShareLinkParser.js";
 import { ProfileAdapter } from "../core/ProfileAdapter.js";
 import { NodeSort } from "../core/NodeSort.js";
 import { NodeSortOrder } from "../core/Settings.js";
-import { Node, ProfileType, getNodeTag, nodeRemovalKey } from "../core/Models.js";
+import { Node, ProfileType, Protocol, getNodeTag, nodeRemovalKey } from "../core/Models.js";
 import { delayOfFromRecord, nodeIdentityKey, resolveSelectedNode } from "../core/NodeGroup.js";
 import { listApps } from "../platform/WindowsApps.js";
 import { WinProxy } from "../platform/WinProxy.js";
@@ -247,9 +247,16 @@ export function createAppServer(port: number = 3000) {
       if (rawText) {
         const text = String(rawText).trim();
         if (text.startsWith("{") || text.startsWith("[")) {
+          const xray = SubscriptionParser.parse(text);
+          if (xray.nodes.length) {
+            const created = store.add({...store.newProfile(name || "Xray", xray.nodes, ProfileType.LOCAL),
+              serverAddressResolveEnabled:xray.serverAddressResolveEnabled, serverAddressResolveDnsDomain:xray.serverAddressResolveDnsDomain,
+              serverAddressResolveDnsIp:xray.serverAddressResolveDnsIp});
+            return res.json({success:true, profile:created});
+          }
           const imported = ProfileAdapter.decode(text);
           if (!imported.length || imported.some(p => !p.nodes.length || p.nodes.some(n =>
-            !n.server || !["vless", "vmess", "trojan", "shadowsocks"].includes(n.type) ||
+            !n.server || Protocol.fromName(n.type) !== n.type ||
             !Number.isInteger(n.serverPort) || n.serverPort < 1 || n.serverPort > 65535))) {
             return res.status(400).json({ error: "JSON не содержит поддерживаемых серверов с корректными адресами и портами" });
           }
