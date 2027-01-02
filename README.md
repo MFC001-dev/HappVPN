@@ -1,4 +1,4 @@
-# HappVPN Android 1.0.15 — IPv4-only
+# HappVPN Android 1.0.16 — IPv4-only
 
 Android-клиент с правилами приложений и сайтов внутри Xray. Package ID `app.configvpn.com`, versionCode 15. Существующий libXray 26.9.30 сохранён, Windows-проект не изменялся. Подписки, профили и прежние поля настроек сохраняются.
 
@@ -65,3 +65,7 @@ XRAY_BIN=/absolute/path/to/xray-26.9.30 python3 scripts/native-ipv4-smoke.py
 ```
 
 Локальный стенд подменяет TUN/SOCKS и upstream, не имитирует Android UID callback. В случае восстановленного HTTP/SNI домена первоначальный IPv6 destination может превратиться в IPv4 A-запись; literal без имени блокируется. IPv6-соединение к upstream не разрешается.
+
+## 1.0.16: совместимость с Windows 1.0.44
+
+Поддерживаются VLESS (REALITY, TLS, RAW, WS, gRPC, XHTTP/HTTPX), VMess, Trojan, Shadowsocks (SIP002 и старый base64), Hysteria2 (HY2, Salamander), HTTP(S), SOCKS5. Подписки и ссылки, QR, JSON-импорт/экспорт и ручной ввод работают с общей моделью. Для HTTP CONNECT используется DNS по TCP/DoH, поскольку HTTP-прокси не передаёт UDP. HTTP и SOCKS без TLS сами по себе не шифруют трафик. Hysteria v1, TUIC, WireGuard и внешние плагины в паритет Windows 1.0.44 не входят. Android-ядро libXray 26.9.30 уже содержит Hysteria2 и Salamander, поэтому не заменено.
