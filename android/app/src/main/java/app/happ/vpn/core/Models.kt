@@ -51,7 +51,8 @@ data class Node(
     // dialer options (mapped to Xray streamSettings.sockopt where supported)
     val tcpFastOpen: Boolean = false,
     val udpFragment: Boolean = false,
-    val connectTimeoutSeconds: Int = 0
+    val connectTimeoutSeconds: Int = 0,
+    val username: String = ""
 ) {
     /** Stable tag used for this node in generated Xray configs and UI state. */
     val tag: String
@@ -73,7 +74,10 @@ enum class Protocol {
 
     @SerialName("trojan") TROJAN,
 
-    @SerialName("shadowsocks") SHADOWSOCKS;
+    @SerialName("shadowsocks") SHADOWSOCKS,
+    @SerialName("hysteria2") HYSTERIA2,
+    @SerialName("http") HTTP,
+    @SerialName("socks") SOCKS;
 
     companion object {
         fun fromScheme(scheme: String): Protocol? = when (scheme.lowercase()) {
@@ -81,6 +85,9 @@ enum class Protocol {
             "vmess" -> VMESS
             "trojan" -> TROJAN
             "ss" -> SHADOWSOCKS
+            "hy2", "hysteria2" -> HYSTERIA2
+            "http", "https" -> HTTP
+            "socks", "socks5" -> SOCKS
             else -> null
         }
 
@@ -89,6 +96,9 @@ enum class Protocol {
             "vmess" -> VMESS
             "trojan" -> TROJAN
             "shadowsocks", "ss" -> SHADOWSOCKS
+            "hysteria", "hy2", "hysteria2" -> HYSTERIA2
+            "http", "https" -> HTTP
+            "socks", "socks5" -> SOCKS
             else -> null
         }
     }

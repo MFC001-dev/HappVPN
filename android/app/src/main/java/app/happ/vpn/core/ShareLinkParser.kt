@@ -2,6 +2,10 @@ package app.happ.vpn.core
 
 import java.net.URLDecoder
 import java.util.Base64
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.put
 
 /**
  * Parses proxy share links (the formats used by v2rayN / v2rayNG / Shadowrocket / Streisand):
@@ -52,13 +56,23 @@ object ShareLinkParser {
 
         val queryIndex = withoutFragment.indexOf('?')
         val query = if (queryIndex >= 0) parseQuery(withoutFragment.substring(queryIndex + 1)) else emptyMap()
-        val authority = if (queryIndex >= 0) withoutFragment.substring(0, queryIndex) else withoutFragment
+        var authority = if (queryIndex >= 0) withoutFragment.substring(0, queryIndex) else withoutFragment
+        if (protocol == Protocol.SHADOWSOCKS && '@' !in authority) {
+            val legacy = decodeBase64(authority)
+            if ('@' in legacy) authority = legacy
+        }
 
         val atIndex = authority.lastIndexOf('@')
         val userInfo = if (atIndex >= 0) authority.substring(0, atIndex) else ""
-        val hostPort = if (atIndex >= 0) authority.substring(atIndex + 1) else authority
+        val hostPort = (if (atIndex >= 0) authority.substring(atIndex + 1) else authority).removeSuffix("/")
 
-        val (host, port) = splitHostPort(hostPort)
+        val defaultPort = when {
+            raw.startsWith("http://", true) -> 80
+            protocol == Protocol.SOCKS -> 1080
+            else -> 443
+        }
+        val (host, port) = splitHostPort(hostPort, defaultPort)
+        require(host.isNotBlank() && host.none { it.isWhitespace() || it in "/?#" } && port in 1..65535) { "invalid server address" }
         val name = fragment.ifBlank { defaultName(protocol, host, port) }
 
         return when (protocol) {
@@ -69,6 +83,7 @@ object ShareLinkParser {
                 serverPort = port,
                 uuid = decode(userInfo),
                 flow = query["flow"].orEmpty(),
+                encryption = query["encryption"].orEmpty().ifBlank { "none" },
                 tls = tlsFromQuery(query, host, protocol),
                 transport = transportFromQuery(query, protocol),
                 multiplex = multiplexFromQuery(query)
@@ -84,6 +99,29 @@ object ShareLinkParser {
                 transport = transportFromQuery(query, protocol)
             )
 
+            Protocol.HYSTERIA2 -> {
+                require(userInfo.isNotBlank()) { "Hysteria2: missing authentication" }
+                val obfs = query["obfs"].orEmpty()
+                val maskPassword = query["obfs-password"].orEmpty()
+                require(obfs.isEmpty() || (obfs == "salamander" && maskPassword.isNotEmpty())) { "Hysteria2: unsupported obfs or missing password" }
+                val mask = if (obfs.isEmpty()) "" else buildJsonObject {
+                    put("udp", buildJsonArray {
+                        add(buildJsonObject {
+                            put("type", "salamander")
+                            put("settings", buildJsonObject { put("password", maskPassword) })
+                        })
+                    })
+                }.toString()
+                Node(name, protocol, host, port,
+                    password = decodeCredential(userInfo), finalMask = mask,
+                    tls = tlsFromQuery(query + mapOf("security" to "tls", "allowInsecure" to (query["insecure"] ?: query["allowInsecure"].orEmpty())), host, protocol))
+            }
+            Protocol.HTTP, Protocol.SOCKS -> {
+                val username = decodeCredential(userInfo.substringBefore(':'))
+                val password = decodeCredential(userInfo.substringAfter(':', ""))
+                Node(name, protocol, host, port, username = username, password = password,
+                    tls = if (raw.startsWith("https://", true)) tlsFromQuery(query + ("security" to "tls"), host, protocol) else null)
+            }
             Protocol.SHADOWSOCKS -> parseShadowsocks(name, userInfo, host, port, query)
             Protocol.VMESS -> error("unreachable")
         }
@@ -99,10 +137,10 @@ object ShareLinkParser {
         var method = ""
         var password = ""
         if (userInfo.contains(':')) {
-            method = userInfo.substringBefore(':')
-            password = userInfo.substringAfter(':')
+            method = decodeCredential(userInfo.substringBefore(':'))
+            password = decodeCredential(userInfo.substringAfter(':'))
         } else if (userInfo.isNotEmpty()) {
-            val decoded = decodeBase64(userInfo)
+            val decoded = decodeBase64(decodeCredential(userInfo))
             if (decoded.contains(':')) {
                 method = decoded.substringBefore(':')
                 password = decoded.substringAfter(':')
@@ -184,7 +222,7 @@ object ShareLinkParser {
         val transportType = when (networkRaw) {
             "ws", "websocket" -> "ws"
             "h2", "http" -> "http"
-            "xhttp", "splithttp" -> "xhttp"
+            "xhttp", "splithttp", "httpx" -> "xhttp"
             "grpc", "gun" -> "grpc"
             "quic" -> "quic"
             "httpupgrade" -> "httpupgrade"
@@ -259,7 +297,7 @@ object ShareLinkParser {
         val normalizedType = when (type) {
             "ws", "websocket" -> "ws"
             "h2", "http" -> "http"
-            "xhttp", "splithttp" -> "xhttp"
+            "xhttp", "splithttp", "httpx" -> "xhttp"
             "grpc", "gun" -> "grpc"
             "httpupgrade" -> "httpupgrade"
             "quic" -> "quic"
@@ -318,7 +356,7 @@ object ShareLinkParser {
         }.toMap()
     }
 
-    fun splitHostPort(hostPort: String): Pair<String, Int> {
+    fun splitHostPort(hostPort: String, defaultPort: Int = 443): Pair<String, Int> {
         val trimmed = hostPort.trim()
         if (trimmed.startsWith("[")) {
             val end = trimmed.indexOf(']')
@@ -326,16 +364,18 @@ object ShareLinkParser {
                 val host = trimmed.substring(1, end)
                 val rest = trimmed.substring(end + 1)
                 val port = if (rest.startsWith(":")) rest.substring(1).toIntOrNull() else null
-                return host to (port ?: 443)
+                return host to (port ?: defaultPort)
             }
         }
         val idx = trimmed.lastIndexOf(':')
-        if (idx <= 0) return trimmed to 443
-        val port = trimmed.substring(idx + 1).toIntOrNull() ?: 443
+        if (idx <= 0) return trimmed to defaultPort
+        val port = trimmed.substring(idx + 1).toIntOrNull() ?: defaultPort
         return trimmed.substring(0, idx) to port
     }
 
     private fun defaultName(protocol: Protocol, host: String, port: Int) = "${protocol.wireName()} $host:$port"
+
+    private fun decodeCredential(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
 
     fun decode(value: String): String = try {
         URLDecoder.decode(value.replace('+', ' '), "UTF-8")

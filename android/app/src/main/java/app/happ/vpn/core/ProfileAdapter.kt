@@ -81,8 +81,9 @@ object ProfileAdapter {
         }
 
         // 2. An Xray JSON config can be imported directly; app-internal inbounds/routing are rebuilt.
-        if (element is JsonObject && looksLikeXrayConfig(trimmed)) {
-            val nodes = XrayConfigAdapter.decode(element)
+        val xrayNodes = SubscriptionParser.nodesFromXrayJson(trimmed)
+        if (xrayNodes.isNotEmpty()) {
+            val nodes = xrayNodes
             return listOf(
                 Profile(
                     id = newId(),

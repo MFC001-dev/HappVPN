@@ -100,7 +100,7 @@ object ConfigBuilder {
                 })
             }
 
-            put("dns", dnsConfig(runtimeSettings, profile))
+            put("dns", dnsConfig(runtimeSettings, profile, activeNode.type == Protocol.HTTP || (useUrlBalancer && eligibleIndices.any { profile.nodes[it].type == Protocol.HTTP })))
             if (runtimeSettings.fakeIpEnabled) put("fakedns", fakeDnsConfig(runtimeSettings))
 
             put("inbounds", buildJsonArray {
@@ -190,7 +190,11 @@ object ConfigBuilder {
         require(node.server.isNotBlank()) { "${node.name}: не указан сервер" }
         require(node.serverPort in 1..65535) { "${node.name}: некорректный порт" }
         val transport = node.transport
-        val method = transportMethod(transport?.type)
+        val method = if (node.type == Protocol.HYSTERIA2) "hysteria" else transportMethod(transport?.type)
+        if (node.type == Protocol.HYSTERIA2) {
+            require(node.password.isNotBlank()) { "${node.name}: отсутствует пароль Hysteria2" }
+            require(node.tls?.enabled == true && node.tls.reality?.enabled != true) { "Hysteria2 требует TLS" }
+        }
         if (node.plugin.isNotBlank() && node.type == Protocol.SHADOWSOCKS) {
             throw IllegalArgumentException("Xray не поддерживает плагины Shadowsocks (${node.plugin})")
         }
@@ -228,6 +232,13 @@ object ConfigBuilder {
                         require(node.password.isNotBlank()) { "${node.name}: не указан пароль" }
                         put("password", node.password)
                     }
+                    Protocol.HYSTERIA2 -> put("version", 2)
+                    Protocol.HTTP, Protocol.SOCKS -> {
+                        if (node.username.isNotEmpty()) {
+                            put("user", node.username)
+                            put("pass", node.password)
+                        }
+                    }
                     Protocol.SHADOWSOCKS -> {
                         require(node.method.isNotBlank()) { "${node.name}: не указан метод Shadowsocks" }
                         require(node.password.isNotBlank()) { "${node.name}: не указан пароль Shadowsocks" }
@@ -237,7 +248,7 @@ object ConfigBuilder {
                 }
             })
             put("streamSettings", streamSettings(node, method, resolveServerAddress))
-            node.multiplex?.takeIf { it.enabled }?.let { mux ->
+            node.multiplex?.takeIf { it.enabled && node.type != Protocol.HYSTERIA2 }?.let { mux ->
                 put("mux", buildJsonObject {
                     put("enabled", true)
                     put("concurrency", mux.maxConnections.takeIf { it > 0 }?.coerceIn(1, 128) ?: 8)
@@ -267,6 +278,10 @@ object ConfigBuilder {
             "httpupgrade" -> put("httpupgradeSettings", httpUpgradeSettings(node.transport))
             "grpc" -> put("grpcSettings", grpcSettings(node.transport))
             "xhttp" -> put("xhttpSettings", xhttpSettings(node.transport))
+            "hysteria" -> put("hysteriaSettings", buildJsonObject {
+                put("version", 2)
+                put("auth", node.password)
+            })
         }
 
         if (reality != null) {
@@ -300,7 +315,7 @@ object ConfigBuilder {
         "ws", "websocket" -> "websocket"
         // Xray removed the legacy HTTP/2 transport. Stream-one is the compatible XHTTP mapping.
         "http", "h2" -> "xhttp"
-        "xhttp", "splithttp" -> "xhttp"
+        "xhttp", "splithttp", "httpx" -> "xhttp"
         "grpc", "gun" -> "grpc"
         "httpupgrade" -> "httpupgrade"
         "quic" -> throw IllegalArgumentException("Xray 26.9.30 не поддерживает удалённый QUIC-транспорт")
@@ -349,7 +364,7 @@ object ConfigBuilder {
         }
     }
 
-    private fun dnsConfig(settings: Settings, profile: Profile): JsonObject = buildJsonObject {
+    private fun dnsConfig(settings: Settings, profile: Profile, tcpOnlyProxy: Boolean): JsonObject = buildJsonObject {
         val metaDoh = profile.takeIf { it.serverAddressResolveEnabled }
             ?.serverAddressResolveDnsDomain?.trim()?.takeIf { it.startsWith("https://", true) }
         val bootstrapIp = profile.serverAddressResolveDnsIp.trim()
@@ -374,7 +389,9 @@ object ConfigBuilder {
                 nodeDomains))
             if (settings.fakeIpEnabled) add(JsonPrimitive("fakedns"))
             if (metaDoh != null && DnsInput.isIpLiteral(bootstrapIp)) add(JsonPrimitive(metaDoh))
-            add(JsonPrimitive(settings.remoteDns.trim().ifBlank { DEFAULT_REMOTE_DNS }))
+            val remote = settings.remoteDns.trim().ifBlank { DEFAULT_REMOTE_DNS }
+            // HTTP CONNECT cannot carry UDP DNS; use the same resolver over TCP.
+            add(JsonPrimitive(if (tcpOnlyProxy && DnsInput.isIpLiteral(remote)) "tcp://$remote" else remote))
         })
         if (metaDoh != null && DnsInput.isIpLiteral(bootstrapIp)) {
             val dohHost = runCatching { java.net.URI(metaDoh).host }.getOrNull()
@@ -510,6 +527,9 @@ fun Protocol.wireName(): String = when (this) {
     Protocol.VMESS -> "vmess"
     Protocol.TROJAN -> "trojan"
     Protocol.SHADOWSOCKS -> "shadowsocks"
+    Protocol.HYSTERIA2 -> "hysteria"
+    Protocol.HTTP -> "http"
+    Protocol.SOCKS -> "socks"
 }
 
 /** Convenience accessors used by tests. */
