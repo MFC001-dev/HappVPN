@@ -159,4 +159,6 @@
     <string name="url_test_interval">Интервал, сек</string>
     <string name="url_test_tolerance">Допуск, мс</string>
     <string name="ipv4_only_notice">IPv4-only: VPN работает только через IPv4. Старые настройки IPv6 не применяются; IPv6-only ресурсы недоступны.</string>
+    <string name="proxy_username">Логин прокси (необязательно)</string>
+    <string name="proxy_username_required">Укажите логин прокси, если задан пароль</string>
 </resources>
