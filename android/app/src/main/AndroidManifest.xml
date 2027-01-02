@@ -39,6 +39,10 @@
                 <data android:scheme="vmess" />
                 <data android:scheme="trojan" />
                 <data android:scheme="ss" />
+                <data android:scheme="hy2" />
+                <data android:scheme="hysteria2" />
+                <data android:scheme="socks" />
+                <data android:scheme="socks5" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
