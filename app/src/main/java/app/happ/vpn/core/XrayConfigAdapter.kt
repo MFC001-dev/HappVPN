@@ -10,7 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Imports supported VLESS/VMess/Trojan/Shadowsocks outbounds from an Xray JSON config. */
+/** Imports supported proxy outbounds from an Xray JSON config. */
 object XrayConfigAdapter {
     private val json = Json { ignoreUnknownKeys = true }
     private val reservedTags = setOf("direct", "block", "dns-out", "dns-in", "freedom", "blackhole")
@@ -60,7 +60,7 @@ object XrayConfigAdapter {
         val stream = outbound.objectValue("streamSettings") ?: JsonObject(emptyMap())
         // Current Xray uses `method`; accept legacy `network` configs as an alias.
         val method = (stream.string("method") ?: stream.string("network") ?: "raw").lowercase()
-        val transport = parseTransport(method, stream) ?: if (method in setOf("raw", "tcp", "")) null else return null
+        val transport = parseTransport(method, stream) ?: if (method in setOf("raw", "tcp", "") || (method == "hysteria" && protocol == Protocol.HYSTERIA2)) null else return null
         val security = stream.string("security").orEmpty().lowercase()
         val tlsSettings = stream.objectValue("tlsSettings")
         val realitySettings = stream.objectValue("realitySettings")
@@ -89,7 +89,7 @@ object XrayConfigAdapter {
                 user = (endpoint?.arrayValue("users")?.firstOrNull() as? JsonObject) ?: settings
                 serverObject = null
             }
-            Protocol.TROJAN, Protocol.SHADOWSOCKS -> {
+            Protocol.TROJAN, Protocol.SHADOWSOCKS, Protocol.HTTP, Protocol.SOCKS, Protocol.HYSTERIA2 -> {
                 address = settings.string("address") ?: legacyServers?.string("address") ?: return null
                 port = settings.int("port") ?: legacyServers?.int("port") ?: return null
                 user = null
@@ -154,6 +154,19 @@ object XrayConfigAdapter {
                 multiplex = multiplex,
                 tcpFastOpen = sockopt?.boolean("tcpFastOpen") == true
             )
+            Protocol.HYSTERIA2 -> {
+                if (settings.int("version") != 2 || method != "hysteria" || tls?.enabled != true) return null
+                val auth = stream.objectValue("hysteriaSettings")?.string("auth").orEmpty()
+                if (auth.isBlank()) return null
+                Node(name, protocol, address, port, password = auth, tls = tls, finalMask = finalMask)
+            }
+            Protocol.HTTP, Protocol.SOCKS -> {
+                val account = serverObject?.arrayValue("users")?.firstOrNull() as? JsonObject
+                Node(name, protocol, address, port,
+                    username = settings.string("user") ?: account?.string("user").orEmpty(),
+                    password = settings.string("pass") ?: account?.string("pass").orEmpty(),
+                    tls = tls, transport = transport, finalMask = finalMask)
+            }
             Protocol.SHADOWSOCKS -> Node(
                 name = name,
                 type = Protocol.SHADOWSOCKS,
@@ -219,7 +232,7 @@ object XrayConfigAdapter {
                     earlyDataHeaderName = value.string("earlyDataHeaderName").orEmpty()
                 )
             }
-            "xhttp", "splithttp", "http", "h2" -> {
+            "xhttp", "splithttp", "httpx", "http", "h2" -> {
                 val legacy = method in setOf("http", "h2")
                 val value = settings("xhttpSettings", "splithttpSettings", "httpSettings") ?: JsonObject(emptyMap())
                 val extra = value["extra"]?.let { ConfigBuilder.JSON.encodeToString(JsonElement.serializer(), it) }.orEmpty()

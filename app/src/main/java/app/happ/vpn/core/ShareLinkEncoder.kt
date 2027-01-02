@@ -3,6 +3,9 @@ package app.happ.vpn.core
 import java.net.URLEncoder
 import java.util.Base64
 import java.util.Locale
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Inverse of [ShareLinkParser]: renders a [Node] (or a whole [Profile]) back into a share link
@@ -27,6 +30,18 @@ object ShareLinkEncoder {
             Protocol.TROJAN -> encodeUriCredentials("trojan", node.password, node)
             Protocol.VMESS -> encodeVmess(node)
             Protocol.SHADOWSOCKS -> encodeShadowsocks(node)
+            Protocol.HYSTERIA2 -> encodeUriCredentials("hy2", node.password, node)
+            Protocol.HTTP, Protocol.SOCKS -> {
+                val scheme = if (node.type == Protocol.SOCKS) "socks5" else if (node.tls?.enabled == true) "https" else "http"
+                val sb = StringBuilder("$scheme://")
+                if (node.username.isNotEmpty()) sb.append(component(node.username)).append(':').append(component(node.password)).append('@')
+                sb.append(authority(node))
+                val query = mutableListOf<Pair<String, String>>()
+                addTlsQuery(query, node.tls)
+                appendQuery(sb, query)
+                sb.append('#').append(component(node.name))
+                sb.toString()
+            }
         }
     }
 
@@ -36,10 +51,19 @@ object ShareLinkEncoder {
         require(credential.isNotEmpty()) { "$scheme credential must not be empty" }
 
         val query = mutableListOf<Pair<String, String>>()
-        val encryption = if (node.type == Protocol.VLESS) "none" else ""
+        val encryption = if (node.type == Protocol.VLESS) node.encryption.ifBlank { "none" } else ""
         query.add("encryption" to encryption)
         query.add("security" to securityName(node.tls))
         addTlsQuery(query, node.tls)
+        if (node.type == Protocol.HYSTERIA2 && node.finalMask.isNotBlank()) {
+            val mask = runCatching { ConfigBuilder.JSON.parseToJsonElement(node.finalMask) as? JsonObject }.getOrNull()
+            val udp = (mask?.get("udp") as? JsonArray)?.firstOrNull() as? JsonObject
+            val password = ((udp?.get("settings") as? JsonObject)?.get("password") as? JsonPrimitive)?.content
+            if ((udp?.get("type") as? JsonPrimitive)?.content == "salamander" && !password.isNullOrEmpty()) {
+                query.add("obfs" to "salamander")
+                query.add("obfs-password" to password)
+            }
+        }
         if (node.type == Protocol.VLESS && node.flow.isNotBlank()) {
             query.add("flow" to node.flow)
         }
