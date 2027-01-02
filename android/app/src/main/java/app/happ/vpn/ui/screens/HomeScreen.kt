@@ -1103,4 +1103,7 @@ private fun protocolLabel(protocol: Protocol): String = when (protocol) {
     Protocol.VMESS -> "VMess"
     Protocol.TROJAN -> "Trojan"
     Protocol.SHADOWSOCKS -> "Shadowsocks"
+    Protocol.HYSTERIA2 -> "Hysteria2"
+    Protocol.HTTP -> "HTTP(S)"
+    Protocol.SOCKS -> "SOCKS5"
 }

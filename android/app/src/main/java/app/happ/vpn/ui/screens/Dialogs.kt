@@ -141,6 +141,7 @@ fun ManualNodeDialog(
     var server by remember { mutableStateOf("") }
     var port by remember { mutableStateOf("443") }
     var secret by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
     var method by remember { mutableStateOf("aes-128-gcm") }
     var vmessSecurity by remember { mutableStateOf("auto") }
     var useTls by remember { mutableStateOf(false) }
@@ -165,6 +166,7 @@ fun ManualNodeDialog(
                         server = server,
                         port = port,
                         secret = secret,
+                        username = username,
                         method = method,
                         vmessSecurity = vmessSecurity,
                         useTls = useTls,
@@ -210,6 +212,8 @@ fun ManualNodeDialog(
                                 text = { Text(protocolName(item)) },
                                 onClick = {
                                     protocol = item
+                                    useReality = false
+                                    if (item == Protocol.HYSTERIA2) useTls = true
                                     protocolMenuExpanded = false
                                 }
                             )
@@ -228,6 +232,9 @@ fun ManualNodeDialog(
                     label = context.getString(R.string.server_port),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
+                if (protocol == Protocol.HTTP || protocol == Protocol.SOCKS) {
+                    MonoField(value = username, onValueChange = { username = it }, label = context.getString(R.string.proxy_username))
+                }
                 MonoField(
                     value = secret,
                     onValueChange = { secret = it },
@@ -259,7 +266,8 @@ fun ManualNodeDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
-                        checked = useTls,
+                        checked = (useTls && protocol != Protocol.SOCKS) || protocol == Protocol.HYSTERIA2,
+                        enabled = protocol !in setOf(Protocol.HYSTERIA2, Protocol.SOCKS),
                         onCheckedChange = { useTls = it },
                         colors = CheckboxDefaults.colors(
                             checkedColor = Mono.White,
@@ -278,7 +286,7 @@ fun ManualNodeDialog(
                     value = sni,
                     onValueChange = { sni = it },
                     label = context.getString(R.string.sni_optional),
-                    enabled = useTls || useReality
+                    enabled = (useTls && protocol != Protocol.SOCKS) || useReality || protocol == Protocol.HYSTERIA2
                 )
 
                 if (protocol == Protocol.VLESS) {
@@ -392,6 +400,7 @@ private fun saveNode(
     server: String,
     port: String,
     secret: String,
+    username: String,
     method: String,
     vmessSecurity: String,
     useTls: Boolean,
@@ -408,8 +417,9 @@ private fun saveNode(
     val error = when {
         host.isBlank() -> context.getString(R.string.error_server_required)
         portNumber == null || portNumber !in 1..65535 -> context.getString(R.string.error_port_invalid)
-        secret.isBlank() -> context.getString(R.string.error_key_required)
-        useReality && realityKey.isBlank() -> context.getString(R.string.error_reality_key_required)
+        secret.isBlank() && protocol !in setOf(Protocol.HTTP, Protocol.SOCKS) -> context.getString(R.string.error_key_required)
+        protocol in setOf(Protocol.HTTP, Protocol.SOCKS) && username.isBlank() && secret.isNotBlank() -> context.getString(R.string.proxy_username_required)
+        protocol == Protocol.VLESS && useReality && realityKey.isBlank() -> context.getString(R.string.error_reality_key_required)
         else -> null
     }
     onError(error)
@@ -419,7 +429,7 @@ private fun saveNode(
         enabled = true,
         serverName = sni.trim(),
         insecure = false,
-        reality = if (useReality) {
+        reality = if (protocol == Protocol.VLESS && useReality) {
             RealityConfig(
                 enabled = true,
                 publicKey = realityKey.trim(),
@@ -432,7 +442,7 @@ private fun saveNode(
 
     val nodeName = name.trim().ifBlank { "${protocolName(protocol)} $host" }
     val uuid = if (protocol == Protocol.VLESS || protocol == Protocol.VMESS) secret.trim() else ""
-    val password = if (protocol == Protocol.TROJAN || protocol == Protocol.SHADOWSOCKS) secret.trim() else ""
+    val password = if (protocol !in setOf(Protocol.VLESS, Protocol.VMESS)) secret.trim() else ""
     val encryptionMethod = if (protocol == Protocol.SHADOWSOCKS) method.trim() else ""
     val security = if (protocol == Protocol.VMESS) vmessSecurity.trim().ifBlank { "auto" } else "auto"
 
@@ -444,9 +454,10 @@ private fun saveNode(
             serverPort = portNumber!!,
             uuid = uuid,
             password = password,
+            username = if (protocol in setOf(Protocol.HTTP, Protocol.SOCKS)) username.trim() else "",
             security = security,
             method = encryptionMethod,
-            tls = if (useTls || useReality) tls else null
+            tls = if ((useTls && protocol != Protocol.SOCKS) || (protocol == Protocol.VLESS && useReality) || protocol == Protocol.HYSTERIA2) tls else null
         )
     )
 }
@@ -464,4 +475,7 @@ private fun protocolName(protocol: Protocol): String = when (protocol) {
     Protocol.VMESS -> "VMess"
     Protocol.TROJAN -> "Trojan"
     Protocol.SHADOWSOCKS -> "Shadowsocks"
+    Protocol.HYSTERIA2 -> "Hysteria2"
+    Protocol.HTTP -> "HTTP(S)"
+    Protocol.SOCKS -> "SOCKS5"
 }
